@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+    <style>
+        #chat-log { height: 400px; overflow-y: auto; background: #f8f9fa; padding: 15px; border: 1px solid #ddd; }
+        .msg { margin-bottom: 10px; padding: 8px; border-radius: 5px; max-width: 70%; }
+        .sent { background: #dcf8c6; margin-left: auto; }
+        .rcvd { background: #fff; }
+    </style>
+</head>
+<body class="container mt-5">
+    <div class="card">
+        <div class="card-header">Chat with {{ other_user.username }}</div>
+        <div class="card-body" id="chat-log">
+            {% for msg in chat_messages %}
+            <div class="msg {% if msg.sender == request.user %}sent{% else %}rcvd{% endif %}">
+                {{ msg.content }}
+                <small class="d-block text-right">
+                    {% if msg.sender == request.user %}
+                        <span id="status-{{ msg.id }}">{% if msg.is_read %}✓✓{% else %}✓{% endif %}</span>
+                    {% endif %}
+                </small>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="card-footer">
+            <div class="input-group">
+                <input type="text" id="chat-message-input" class="form-control" placeholder="Type a message...">
+                <div class="input-group-append">
+                    <button id="chat-message-submit" class="btn btn-primary">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const userId = "{{ other_user.id }}";
+        const chatSocket = new WebSocket(`ws://${window.location.host}/ws/chat/${userId}/`);
+        const chatLog = document.querySelector('#chat-log');
+
+        chatLog.scrollTop = chatLog.scrollHeight;
+
+        chatSocket.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            const isMe = data.sender_id == "{{ request.user.id }}";
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `msg ${isMe ? 'sent' : 'rcvd'}`;
+            msgDiv.innerHTML = `${data.message} <small class="d-block text-right">${isMe ? '✓' : ''}</small>`;
+            chatLog.appendChild(msgDiv);
+            chatLog.scrollTop = chatLog.scrollHeight;
+        };
+
+        document.querySelector('#chat-message-submit').onclick = function() {
+            const input = document.querySelector('#chat-message-input');
+            const message = input.value;
+            if (message.trim()) {
+                chatSocket.send(JSON.stringify({'message': message}));
+                input.value = '';
+            }
+        };
+    </script>
+</body>
+</html>
